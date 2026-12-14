@@ -1677,6 +1677,11 @@ function showReplyForm(comment) {
         body.innerHTML += r.responseText
 
         var replyTo = body.parentNode.getElementsByTagName("a")[0].innerHTML
+        if(replyTo.indexOf("<img") !== -1) {
+            replyTo = replyTo.split(">")
+            replyTo.shift()
+            replyTo = replyTo.join(">")
+        }
         var t = body.getElementsByTagName("textarea")[0]
         t.value = "@" + replyTo + " "
     }, false)

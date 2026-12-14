@@ -1087,13 +1087,15 @@ module.exports = {
                     }
                     if(quality.qualityLabel) {
                         let xtags = false;
-						if(quality.xtags) {
+						if(quality.xtags && !quality.xtagsDecodo) {
                             try {
                                 xtags = playerProto.xtags.deserializeBinary(
                                     quality.xtags
                                 ).toObject()
                             }
                             catch(error){}
+                        } else if(quality.xtagsDecodo) {
+                            xtags = quality.xtagsDecodo
                         }
                         if(!config.max_1080
                         || (config.max_1080 && quality.height <= 1080)) {
@@ -1118,15 +1120,20 @@ module.exports = {
 					&& quality.xtags) {
 						let xtags = false;
 						try {
-							xtags = playerProto.xtags.deserializeBinary(
-								quality.xtags
-							).toObject()
+							if(quality.xtagsDecodo) {
+                                xtags = quality.xtagsDecodo
+                            } else {
+                                xtags = playerProto.xtags.deserializeBinary(
+                                    quality.xtags
+                                ).toObject()
+                            }
 						}
 						catch(error){}
 						let isSr = false;
 						if(xtags && xtags.partList) {
 							xtags.partList.forEach(p => {
-								if(p.key == "sr" && p.value == "1") {
+								if(p.key == "sr"
+                                && (p.value == "1" || p.value == "2")) {
 									isSr = true;
 								}
 							})
@@ -4732,15 +4739,20 @@ https://web.archive.org/web/20091111/http://www.youtube.com/watch?v=${data.id}`
                 let xtags = false;
                 if(quality.xtags) {
 					try {
-						xtags = playerProto.xtags.deserializeBinary(
-							quality.xtags
-						).toObject()
+						if(quality.xtagsDecodo) {
+                            xtags = quality.xtagsDecodo;
+                        } else {
+                            xtags = playerProto.xtags.deserializeBinary(
+                                quality.xtags
+                            ).toObject()
+                        }
 					}
 					catch(error){}
 					let isSr = false;
 					if(xtags && xtags.partList) {
 						xtags.partList.forEach(p => {
-							if(p.key == "sr" && p.value == "1") {
+							if(p.key == "sr"
+                            && (p.value == "1" || p.value == "2")) {
 								isSr = true;
 							}
 						})
@@ -5234,7 +5246,8 @@ https://web.archive.org/web/20091111/http://www.youtube.com/watch?v=${data.id}`
                     if(!s.xtagsC) return 1;
                     try {
                         let isSr = ((s.xtagsC.partList[0].key == "sr")
-                                && (s.xtagsC.partList[0].value == "1"))
+                                && (s.xtagsC.partList[0].value == "1"
+                                || s.xtagsC.partList[0].value == "2"))
                         if(isSr) return false;
                     }
                     catch(error){}
@@ -5329,7 +5342,8 @@ https://web.archive.org/web/20091111/http://www.youtube.com/watch?v=${data.id}`
                     && s.xtagsC
                     && s.xtagsC.partList
                     && s.xtagsC.partList[0].key=="sr"
-                    && s.xtagsC.partList[0].value=="1"
+                    && (s.xtagsC.partList[0].value=="1"
+                    || s.xtagsC.partList[0].value=="2")
                     && s.height <= topHeight
             })[0]
             if(topSrQuality && topSrQuality.itag) {

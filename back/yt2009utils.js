@@ -25,8 +25,9 @@ let ip_embed_cmpl = {}
 let ratelimitData = {}
 let ytConfigData = false;
 const playerResponsePb = require("./proto/android_player_pb")
+const sabrPb = require("./proto/sabr_pb")
 const yt2009pot = require("./yt2009pot")
-let playerParams = "YAHIAQG4BAXwBAH4BAGiBhUBO2AyIiLNmoS-Uloagnd1K2d5DPc%3D"
+let playerParams = "YAHIAQG4BAHwBAH4BAGiBhUBO2AyIiLNmoS-Uloagnd1K2d5DPegCAE"
 let fmodeCommunityPictureIds = {}
 let wyjebaData = {}
 let syncComments = {}
@@ -1742,6 +1743,9 @@ module.exports = {
             client.deviceCodename = "tegu"
         }
         let receivedPlayerResponse = false;
+        let reconstructFromUstreamer = this.reconstructFromUstreamer;
+        let markOriginalAudioFormats = this.markOriginalAudioFormats;
+        let usingD = (yt2009exports.read().d || client.clientName == "105")
         function processPlayerResponse(r) {
             if(receivedPlayerResponse) return;
             receivedPlayerResponse = true;
@@ -1754,6 +1758,7 @@ module.exports = {
                     client.clientName = "105"
                     client.clientVersion = "17.22"
                     receivedPlayerResponse = false;
+                    usingD = true;
                     requestPlayer()
                     return;
                 }
@@ -1773,9 +1778,17 @@ module.exports = {
                         }, true)
                     }
                 }
+                if(r.adaptiveToReconstruct) {
+                    devlog("reconstruct start " + Date.now())
+                    r.streamingData.adaptiveFormats = reconstructFromUstreamer(
+                        r.playerConfig.mediaCommonConfig
+                         .mediaUstreamerRequestConfig
+                         .videoPlaybackUstreamerConfig
+                    )
+                    devlog("reco complete " + Date.now())
+                }
                 if(r.streamingData
-                && (yt2009exports.read().d
-                || client.clientName == "105")) {
+                && usingD) {
                     r.streamingData.serverAbrStreamingUrl = null;
                     r.streamingData.isD = true;
                 }
@@ -1783,29 +1796,7 @@ module.exports = {
                     callback(r)
                     return;
                 }
-                let checkedFmts = r.streamingData.adaptiveFormats.map(s => {
-                    if(s.itag == 140 || s.itag == 139) {
-                        if(s.audioTrack) {
-                            s.audioTrack.vss_id = s.audioTrack.id;
-                            s.audioTrack.label = s.audioTrack.displayName;
-                        }
-                        if(s.xtags && s.audioTrack) {
-                            let decode = playerResponsePb.xtags
-                                         .deserializeBinary(s.xtags)
-                                         .toObject()
-                            let isOg = decode.partList.filter(z => {
-                                return z.value == "original"
-                            })[0]
-                            if(isOg) {
-                                s.isOriginal = true;
-                            }
-                        }
-                        return s;
-                    } else {
-                        return s;
-                    }
-                })
-                r.streamingData.adaptiveFormats = checkedFmts
+                r = markOriginalAudioFormats(r)
             }
             catch(error) {console.log(error)}
             callback(r);
@@ -1853,7 +1844,6 @@ module.exports = {
                 rHeaders["mode"] = "cors"
                 rHeaders["accept-encoding"] = ""
                 let fields = [
-                    "streamingData.adaptiveFormats",
                     "streamingData.serverAbrStreamingUrl",
                     "responseContext.visitorData",
                     "playabilityStatus.status",
@@ -1863,6 +1853,9 @@ module.exports = {
                     "captions.playerCaptionsTracklistRenderer.captionTracks",
                     "storyboards"
                 ].join(",")
+                if(usingD) {
+                    fields += ",streamingData.adaptiveFormats"
+                }
                 let url = [
                     "/youtubei/v1/player",
                     "?prettyPrint=false",
@@ -1888,6 +1881,9 @@ module.exports = {
                         }
                         let d = JSON.parse(data.toString())
                         d.turbochargePartial = true;
+                        if(!usingD) {
+                            d.adaptiveToReconstruct = true;
+                        }
                         let waitCallback = false;
                         function callbackToWaiters() {
                             if(waitCallback) return true;
@@ -3744,9 +3740,14 @@ module.exports = {
                     s.audioTrack.label = s.audioTrack.displayName;
                 }
                 if(s.xtags && s.audioTrack) {
-                    let decode = playerResponsePb.xtags
+                    let decode = false;
+                    if(s.xtagsDecodo) {
+                        decode = s.xtagsDecodo
+                    } else {
+                        decode = playerResponsePb.xtags
                                  .deserializeBinary(s.xtags)
                                  .toObject()
+                    }
                     let isOg = decode.partList.filter(z => {
                         return z.value == "original"
                     })[0]
@@ -3837,6 +3838,153 @@ module.exports = {
                 yt2009exports.writeData("youtubeIp", r.Answer[0].data)
             })})
         }
+    },
+
+    "reconstructFromUstreamer": function(ustreamer) {
+        const audioTrackLangs = {
+            "ar": "Arabic",
+            "bn": "Bangla",
+            "de": "German",
+            "es": "Spanish",
+            "fr": "French",
+            "hi": "Hindi",
+            "id": "Indonesian",
+            "it": "Italian",
+            "ja": "Japanese",
+            "ko": "Korean",
+            "ml": "Malayalam",
+            "pl": "Polish",
+            "pt": "Portugese",
+            "pt-BR": "Portugese (Brazil)",
+            "ru": "Russian",
+            "ta": "Tamil",
+            "te": "Telugu",
+            "th": "Thai",
+            "tr": "Turkish",
+            "vi": "Vietnamese",
+            "zh-Hans": "Chinese (Simplified)",
+            "zh-Hant": "Chinese (Traditional)",
+            "en": "English",
+            "en-US": "English (United States)",
+            "en-GB": "English (United Kingdom)",
+            "de-DE": "German (DE)",
+            "es-US": "Spanish (US)",
+            "fr-FR": "French (FR)",
+            "iw": "Hebrew",
+            "nl": "Dutch",
+            "nl-NL": "Dutch (NL)",
+            "pa": "Punjabi",
+            "uk": "Ukrainian"
+        }
+        const qualities = {
+            "2160p60": [701,337,315],
+            "2160p": [313,305],
+            "1440p60": [700,336,308],
+            "1440p": [271,304,264],
+            "1080p60": [699,335,303,299],
+            "1080p": [721,248,356,137,216,170],
+            "720p60": [698,334,302,298],
+            "720p": [136,214,169],
+            "480p": [697,397,333,244,135,168],
+            "360p": [696,396,332,243,234,167,134],
+            "240p": [695,295,331,242,133],
+            "144p": [694,394,330,278,160]
+        }
+        const h264Itags = [299,298,216,214,137,136,135,134,133,160]
+        const vp8Itags = [170,169,168,167]
+        const vp9Itags = [
+            337,336,335,334,333,332,331,330,315,308,
+            303,302,313,271,248,247,244,243,242,278
+        ]
+        const av1Itags = [
+            701,700,699,698,697,696,695,694,401,400,
+            399,398,721,397,396,395,394
+        ]
+        let audioItags = [139,140]
+        
+        let qS = []
+        for(let i in qualities) {
+            qS.push([i,qualities[i]])
+        }
+        
+        let adaptiveFormats = []
+        let itags = sabrPb.ustreamerPartial.deserializeBinary(ustreamer)
+                          .toObject().c.itagList
+        itags.forEach(s => {
+            if(audioItags.includes(s.itag)) {
+                let xtagsDecodo = null;
+                let audioTrackObj = false;
+                try {
+                    xtagsDecodo = playerResponsePb.xtags.deserializeBinary(
+                        s.drcstring
+                    ).toObject()
+                    try {
+                        let lang = xtagsDecodo.partList.filter(z => {
+                            return z.key == "lang"
+                        })[0]
+                        if(lang && lang.value && audioTrackLangs[lang.value]) {
+                            audioTrackObj = {
+                                "displayName": audioTrackLangs[lang.value],
+                                "id": lang.value
+                            }
+                        }
+                    }
+                    catch(error){console.log(error)}
+                }
+                catch(error) {}
+                adaptiveFormats.push({
+                    "itag": s.itag,
+                    "mimeType": "audio/mp4; codecs=\"mp4a.40.2\"",
+                    "lastModified": s.lastmodifiedtime.toString(),
+                    "xtags": s.drcstring,
+                    "xtagsDecodo": xtagsDecodo,
+                    "audioTrack": audioTrackObj,
+                    "bitrate": s.itag == 140 ? 52000  : 36000
+                })
+            } else {
+                let mimeType = "video/mp4; codecs=\"avc1.640028\""
+                if(vp8Itags.includes(s.itag)) {
+                    mimeType = `video/webm; codecs="vp8"`
+                } else if(vp9Itags.includes(s.itag)) {
+                    mimeType = `video/webm; codecs="vp9"`
+                } else if(av1Itags.includes(s.itag)) {
+                    mimeType = `video/mp4; codecs="av01.0.08M.08"`
+                }
+                let adaptQuality = qS.filter(z => {
+                    return z[1].includes(s.itag)
+                })[0]
+                if(adaptQuality && adaptQuality[0]) {
+                    adaptQuality = adaptQuality[0]
+                    let h = parseInt(adaptQuality.split("p")[0])
+                    let xtagsDecodo = null;
+                    try {
+                        xtagsDecodo = playerResponsePb.xtags.deserializeBinary(
+                            s.drcstring
+                        ).toObject()
+                        if((xtagsDecodo
+                        && xtagsDecodo.partList
+                        && xtagsDecodo.partList.length == 0)
+                        || !xtagsDecodo
+                        || !xtagsDecodo.partList) {
+                            xtagsDecodo = false;
+                        }
+                    }
+                    catch(error) {}
+                    adaptiveFormats.push({
+                        "itag": s.itag,
+                        "mimeType": mimeType,
+                        "lastModified": s.lastmodifiedtime.toString(),
+                        "xtags": s.drcstring,
+                        "xtagsDecodo": xtagsDecodo,
+                        "qualityLabel": adaptQuality,
+                        "height": h,
+                        "width": Math.round(h * 1.7777777)
+                    })
+                }
+            }
+            return s;
+        })
+        return adaptiveFormats
     }
 }
 

@@ -1293,7 +1293,7 @@ module.exports = {
                     }
                     setTimeout(() => {
                         offsetSeconds += (
-                            !config.sabr_downloader_alt_offset ? 5 : 2.5
+                            !config.sabr_downloader_alt_offset ? 4.5 : 2.5
                         )
                         downloadPart()
                     }, 150)

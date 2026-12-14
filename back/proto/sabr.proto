@@ -36,6 +36,13 @@ message itagData {
     /* ^^^ also used to specify audio track with xtags field if more present*/
 }
 
+message ustreamerPartial {
+   message contents {
+       repeated itagData itag = 6;
+   }
+   contents c = 1; 
+}
+
 message root {
     message timingData {
         /*all timestamp fields are in ms*/

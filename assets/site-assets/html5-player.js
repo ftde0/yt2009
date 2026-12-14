@@ -3469,6 +3469,7 @@ function initAsSabr() {
                 if(q[5] && q[5].partList) {
                     isSr = !!(q[5].partList.filter(function(s) {
                         return (s.key == "sr" && s.value == "1")
+                            || (s.key == "sr" && s.value == "2")
                     })[0])
                 }
                 if(isSr && !moreSpacedPicker) {

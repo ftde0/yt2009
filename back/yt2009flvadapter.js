@@ -241,8 +241,8 @@ module.exports = {
                     })
                 }
                 catch(error){}
-                playback.offset += 5000
-                if(playback.offset >= ((videoDuration * 1000) + 5000)
+                playback.offset += 4300
+                if(playback.offset >= ((videoDuration * 1000) + 4300)
                 || requestStopped) {
                     //console.log(`${playback.offset} finishing`)
                     try {

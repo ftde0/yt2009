@@ -1,6 +1,6 @@
 {
   "name": "yt2009",
-  "version": "1.32.6",
+  "version": "1.32.6.1",
   "description": "2009 frontend for youtube",
   "main": "back/backend.js",
   "scripts": {
@@ -21,7 +21,7 @@
     "node-fetch": "^2.6.7",
     "node-html-parser": "5.3.3",
     "readline-sync": "^1.4.10",
-    "ws": ">=5.2.5"
+    "ws": ">=5.2.8"
   },
   "author": "dxegom",
   "license": "Apache-2.0"

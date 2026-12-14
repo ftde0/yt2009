@@ -368,7 +368,8 @@ config.alt_hostname.
             "servername": "www.youtube.com",
             "headers": req.headers,
             "path": req.originalUrl,
-            "method": req.method
+            "method": req.method,
+            "maxHeaderSize": 9999999
         }, (pres) => {
             res.status(pres.statusCode)
             if(pres.headers) {
@@ -653,8 +654,8 @@ app.get("/watch", (req, res) => {
     let t = 0;
     if(devTimings) {
         x = setInterval(function() {
-            t += 0.1
-        }, 100)
+            t += 1
+        }, 1)
     }
     if(!yt2009_utils.isAuthorized(req)) {
         if(yt2009_utils.isTemplocked(req)) {
